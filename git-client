@@ -371,33 +371,36 @@ sub handle_config {
             exit $exit_status;
         }
 
-        my $local_dir = git(qw[config --list --local --show-origin --null]) =~ /^([^\x00]*)\x00/ ? $1 : ".git/config";
-        $out = $top.$out;
-        my $descent_counter = 0;
-        my $descent_origins = [ map {"file:$_"} split /\n/, $ENV{GIT_CLIENT_OVERRIDE} ];
-        foreach my $this_origin (@$descent_origins, $local_dir) {
-            # Wrap around back to ZERO if hit the end
-            $descent_counter = 0 if ++$descent_counter > @$descent_origins;
-            my $s = "command";        # Old Scope
-            my $o = "command line:";  # Old Origin
-            my $this_scope = $descent_counter ? "descent" : "local";
-            for (1..$ENV{"GIT_CLIENT_OVERRIDE_$descent_counter"}) {
-                if ($scope && $origin) {
-                    $out =~ s/$top$s$end$o$end/$top$this_scope$end$this_origin$end/;
-                }
-                elsif ($scope) {
-                    $out =~ s/$top$s$end/$top$this_scope$end/;
-                }
-                elsif ($origin) {
-                    $out =~ s/$top$o$end/$top$this_origin$end/;
-                }
-                else {
-                    # Nothing "--show"ing in order to unmunge back to its true "descent" reference
+        if ($scope || $origin and $ENV{GIT_CLIENT_OVERRIDE}) {
+            # Fix up --show-scope and --show-origin output for any "descent" files.
+            my $local_dir = git(qw[rev-parse --git-dir]) =~ /^(.+)$/ ? "file:$1/config" : "file:.git/config";
+            $out = $top.$out;
+            my $descent_counter = 0;
+            my $descent_origins = [ map {"file:$_"} split /\n/, $ENV{GIT_CLIENT_OVERRIDE} ];
+            foreach my $this_origin (@$descent_origins, $local_dir) {
+                # Wrap around back to ZERO if hit the end
+                $descent_counter = 0 if ++$descent_counter > @$descent_origins;
+                my $s = "command";        # Old Scope
+                my $o = "command line:";  # Old Origin
+                my $this_scope = $descent_counter ? "descent" : "local";
+                for (1..$ENV{"GIT_CLIENT_OVERRIDE_$descent_counter"}) {
+                    if ($scope && $origin) {
+                        $out =~ s/$top$s$end$o$end/$top$this_scope$end$this_origin$end/;
+                    }
+                    elsif ($scope) {
+                        $out =~ s/$top$s$end/$top$this_scope$end/;
+                    }
+                    elsif ($origin) {
+                        $out =~ s/$top$o$end/$top$this_origin$end/;
+                    }
+                    else {
+                        # Nothing "--show"ing in order to unmunge back to its true "descent" reference
+                    }
                 }
             }
+            # Remove the first $top char
+            $out =~ s/^$top//;
         }
-        # Remove the first $top char
-        $out =~ s/^$top//;
         print $out;
         exit $exit_status;
     }
