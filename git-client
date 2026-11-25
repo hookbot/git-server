@@ -188,6 +188,9 @@ sub find_real_git {
     return $found_git;
 }
 
+# Find effective GIT_DIR if not set
+sub git_dir { return $ENV{GIT_DIR} || (git(qw[rev-parse --git-dir]) =~ /^(.+)$/ ? $1 : ""); }
+
 # Capture "git" command output
 sub git {
     if (open my $fh_out, "-|") {
@@ -373,7 +376,7 @@ sub handle_config {
 
         if ($scope || $origin and $ENV{GIT_CLIENT_OVERRIDE}) {
             # Fix up --show-scope and --show-origin output for any "descent" files.
-            my $local_dir = git(qw[rev-parse --git-dir]) =~ /^(.+)$/ ? "file:$1/config" : "file:.git/config";
+            my $local_dir = "file:".(git_dir || ".git")."/config";
             $out = $top.$out;
             my $descent_counter = 0;
             my $descent_origins = [ map {"file:$_"} split /\n/, $ENV{GIT_CLIENT_OVERRIDE} ];
