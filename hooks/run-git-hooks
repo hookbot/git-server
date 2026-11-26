@@ -258,7 +258,7 @@ if ($actual_hooks ne $should_hooks) {
     $target = abs_path($target =~ /^\// ? $target : "$dir/$target");
     if ($target ne $should_hooks) {
         # Still wrong core.hooksPath set, so override local setting with correct directory:
-        if (my $update_err = system("git","config","--local","core.hooksPath",$should_hooks)) {
+        if (my $update_err = system("git","config","core.hooksPath",$should_hooks)) {
             warn localtime().": [$who] git-server: ERROR [$update_err] attempting to update local hooks folder: [$actual_hooks] -> [$should_hooks]\n";
         }
         else {
