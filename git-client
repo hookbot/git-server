@@ -238,7 +238,8 @@ sub scan_descent_override {
                 $ENV{"GIT_CLIENT_OVERRIDE_$descent_counter"}++;
             }
         }
-        if (my $local_settings = git(qw[ config --list --local ])) {
+        my $l = git_dir;
+        if ($l and -d $l and my $local_settings = git(qw[ config --list --file ], "$l/config")) {
             while ($local_settings =~ s/^([^=\r\n]+)=(.*?)\r?\n?$//m) {
                 my $name = $1;
                 my $value = $2;
