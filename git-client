@@ -102,12 +102,14 @@ our $HANDLE_STDERR = sub { open STDERR, ">", "/dev/null" };
     and exec sh => -c => $ENV{GIT_SSH_COMMAND}.' "$@"' => ssh => @ARGV or die "exec: $!\n"
     if $0 eq ($ENV{GIT_SSH}||"") and $ENV{GIT_SSH_COMMAND}||="ssh";
 
-if ("@ARGV" =~ /^(-v|(?:--|)version)$/ and $real_git =~ m{^(.*/)}) {
-    my $nextpath = $1;
-    print "[git-client v$VERSION] $0 => ";
-    print "$full => " if $full ne $0;
+if ("@ARGV" =~ /^(-v|(?:--|)version)$/) {
+    my @tried = tried();
+    my $nextprog = pop @tried;
+    my ($nextdir, $nextbase) = $nextprog =~ m{^(.*/)([^/]+)$};
+    print "[git-client v$VERSION] ";
+    print "$_ => " foreach @tried;
     my $g;
-    print $nextpath unless open $g, "<", $real_git and $g = getc $g and $g eq "#";
+    print $nextdir.($nextbase ne "git"?"$nextbase: ": "") unless open $g, "<", $real_git and $g = getc $g and $g eq "#";
     print git("--version");
     exit;
 }
@@ -159,11 +161,33 @@ sub pass_options {
     $ENV{GIT_SSH} ||= $0; # Backward compatible in case $GIT_SSH_COMMAND is ignored (git < 2.3.x)
 }
 
+# tried( [ $prog ] )
+# Usage:
+#  1. Mark $prog as tried:
+#     tried( $prog ); # Void context
+#  2. Check if $prog has already been tried:
+#     if (tried($prog)) { ...} # Boolean context
+#  3. List everything that has been tried:
+#     my @already_tried = tried(); # No arguments in array context
+sub tried {
+    my $prog = shift;
+    my $context = wantarray;
+    die 'tried: Boolean or Void context requires $prog to check or set, and List context must not have an argument' if !$context eq !$prog;
+    my @tried = split /\n/, ($ENV{GIT_CLIENT_TRIED}||="");
+    return @tried if $context; # List context has no arg, so return entire list of everything tried.
+    return 1 if grep { $prog eq $_ } @tried; # If already tried $prog, then do nothing and Kick out and return true (regardless of context).
+    return 0 if defined $context; # If Boolean context, return false.
+    # Void context, so inject $prog to mark as tried.
+    push @tried, $prog;
+    $ENV{GIT_CLIENT_TRIED} = join "\n", @tried;
+    return; # Return value is ignored.
+}
+
 sub find_real_git {
     my $myself = (stat $0)[1] or die "$0: Can't find my inode?\n";
+    tried($0);
+    tried($full);
     my $found_git = "";
-    $ENV{GIT_CLIENT_TRIED} ||= $0;
-    $ENV{GIT_CLIENT_TRIED} .= "\n$full" if $0 ne $full;
     require File::Spec;
     foreach my $path (File::Spec->path) {
         my $try = "$path/git";
@@ -171,13 +195,13 @@ sub find_real_git {
             if ($stat[1] == $myself) {
                 # Ignore myself
             }
-            elsif ($ENV{GIT_CLIENT_TRIED} =~ /^\Q$try\E$/m) {
+            elsif (tried($try)) {
                 # Already tried
             }
             else {
                 # First executable one in the path that isn't me is the winner
-                $found_git = $try;
-                $ENV{GIT_CLIENT_TRIED} = join "\n", $found_git, split /\n/, $ENV{GIT_CLIENT_TRIED};
+                tried($found_git = $try);
+                tried(abs_path $try);
                 last;
             }
         }
