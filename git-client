@@ -107,7 +107,7 @@ if ("@ARGV" =~ /^(-v|(?:--|)version)$/ and $real_git =~ m{^(.*/)}) {
     print "[git-client v$VERSION] $0 => ";
     print "$full => " if $full ne $0;
     my $g;
-    print $nextpath if open $g, "<", $real_git and $g = getc $g and $g ne "#";
+    print $nextpath unless open $g, "<", $real_git and $g = getc $g and $g eq "#";
     print git("--version");
     exit;
 }
