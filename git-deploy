@@ -337,11 +337,15 @@ if (my $full = abs_path $0) {
             }
         }
     }
-}
 
-if ($ver) {
-    print "[$Script v$VERSION] ";
-    exec "git --version" or die "Unable to view git --version";
+    if ($ver) {
+        print "[$Script v$VERSION] $0 => ";
+        print "$full => " if $full ne $0;
+        exec "git --version" or die "Unable to view git --version";
+    }
+}
+else {
+    die "$0: Unable to locate path\n";
 }
 
 my $runner = $$;
