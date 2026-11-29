@@ -225,7 +225,7 @@ This library is free software; you can redistribute it and/or modify it under th
 use strict;
 use Cwd qw(getcwd abs_path);
 use FindBin qw($Script $Bin);
-use Getopt::Long qw(GetOptions);
+use Getopt::Long qw(GetOptions Configure);
 use Fcntl qw(LOCK_EX LOCK_NB);
 
 our $VERSION = "0.049";
@@ -247,7 +247,7 @@ my $notify = undef;
 my $ver = undef;
 # If $GIT_SSH is used, then $GIT_SSH_COMMAND was ignored (git < 2.3.x) so emulate it for backward compatibility.
 exec sh => -c => $ENV{GIT_SSH_COMMAND}.' "$@"' => ssh => @ARGV or die "exec: $!\n" if $0 eq($ENV{GIT_SSH}||"") and $ENV{GIT_SSH_COMMAND}||="ssh";
-Getopt::Long::Configure("no_ignore_case");
+Configure(qw[bundling no_ignore_case]);
 GetOptions
     "O|o=s@" => $opts,
     "build=s" => \$build,
