@@ -155,7 +155,7 @@ sub pass_options {
     push @options, $xmod if $xmod;
     $ENV{XMODIFIERS} = join "\n", @options;
     $ENV{GIT_SSH_COMMAND} ||= git(qw[config core.sshCommand]) =~ /^(.+)/ ? $1 : "ssh";
-    $ENV{GIT_SSH_COMMAND} = "$ENV{GIT_SSH_COMMAND} -o SendEnv=XMODIFIERS";
+    $ENV{GIT_SSH_COMMAND} .= " -o SendEnv=XMODIFIERS" if $ENV{GIT_SSH_COMMAND} !~ /=XMODIFIERS/;
     $ENV{GIT_SSH} ||= $0; # Backward compatible in case $GIT_SSH_COMMAND is ignored (git < 2.3.x)
 }
 
