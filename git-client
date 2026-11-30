@@ -102,14 +102,15 @@ our $HANDLE_STDERR = sub { open STDERR, ">", "/dev/null" };
     and exec sh => -c => $ENV{GIT_SSH_COMMAND}.' "$@"' => ssh => @ARGV or die "exec: $!\n"
     if $0 eq ($ENV{GIT_SSH}||"") and $ENV{GIT_SSH_COMMAND}||="ssh";
 
-if ("@ARGV" =~ /^(-v|(?:--|)version)$/) {
-    my @tried = tried();
-    my $nextprog = pop @tried;
-    my ($nextdir, $nextbase) = $nextprog =~ m{^(.*/)([^/]+)$};
+if ("@ARGV" =~ /^(-v|(?:--|)version)$/ and $real_git =~ m{^(.*/)}) {
+    my $nextpath = $1;
     print "[git-client v$VERSION] ";
+    my @tried = tried();
+    # Show final target only if $real_git is a symlink elsewhere.
+    pop @tried if $tried[-1] eq $real_git;
     print "$_ => " foreach @tried;
     my $g;
-    print $nextdir.($nextbase ne "git"?"$nextbase: ": "") unless open $g, "<", $real_git and $g = getc $g and $g eq "#";
+    print $nextpath unless open $g, "<", $real_git and $g = getc $g and $g eq "#";
     print git("--version");
     exit;
 }
@@ -207,8 +208,9 @@ sub find_real_git {
         }
     }
 
-    $found_git ||= "/usr/bin/git";
+    !$found_git and $found_git = "/usr/bin/git" and $ENV{GIT_CLIENT_TRIED} .= "\n$found_git";
     -x $found_git or die "$found_git: Unable to execute\n";
+    die "$1$found_git: Recursion too deep\n" if $ENV{GIT_CLIENT_TRIED} =~ /^(.{444,}?\n).{9999}/s;
     return $found_git;
 }
 
