@@ -46,6 +46,10 @@ Some features we need or want, plus some neat ideas that may not be too feasible
 
  - Trying to do "git config --descent { --unset <name> | --add <name> <value> }" doesn't work as expected.
 
+ - The output for "git config --list --show-scope --show-origin" prints "descent" entries at the end after "local", which is confusing for precedence.
+ * But when a --local setting actually masks a --descent setting, then operations honoring multiple entries (like --get-all) will show duplicates, and "--show-scope" sometimes won't label "descent" and "local" accurately.
+ * Luckily, the effective final settings are still correct, and --local still overrides any --descent setting with the same name, but the "git config" output can just cause confusion.
+
  - On older git prior to 1.7.2, having --descent .gitconfig files causes "Unknown option: -c" crashes from git-client. Consider converting "git -c ..." to GIT_CONFIG_PARAMETERS. It might be ignored on older git versions, but at least it won't crash.
 
  - On older git prior to 1.7.4, having --descent .gitconfig files causes "error: unknown option `local'" crashes from git-client. Consider using the deprecated GIT_CONFIG_NOGLOBAL setting.
