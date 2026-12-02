@@ -89,7 +89,7 @@ use IO::Handle; # For non-blocking
 
 our $VERSION = "0.049";
 
-my $full = abs_path $0 or die "$0: Not real?\n";
+our $full = abs_path $0 or die "$0: Not real?\n";
 
 # Locate the real "git" later in the $PATH (after myself)
 our $real_git = find_real_git();
@@ -107,6 +107,14 @@ if ("@ARGV" =~ /^(-v|(?:--|)version)$/ and $real_git =~ m{^(.*/)}) {
     my $nextpath = $1;
     print "[git-client v$VERSION] ";
     my @tried = tried();
+    my @prev = split /\n/, $ENV{GIT_CLIENT_VERSION_RECURSE} || "";
+    if (@prev) {
+        my %skip = map { $_=>1 } @prev; # Skip any previous shims already printed
+        @tried = grep { $_ eq $0 or $_ eq $full or $_ eq $real_git or !$skip{$_} } @tried;
+        %skip = map { $_=>1 } @tried; # Avoid duplicate stashing back into ENV
+        @prev = grep { !$skip{$_} } @prev;
+    }
+    $ENV{GIT_CLIENT_VERSION_RECURSE} = join "\n", @prev, @tried;
     # Show final target only if $real_git is a symlink elsewhere.
     pop @tried if $tried[-1] eq $real_git;
     print "$_ => " foreach @tried;
