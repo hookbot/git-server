@@ -17,9 +17,10 @@ while (local $_ = shift) {
     $opt .= " $_",next if /^--(local|global|system)$/;
     chdir($_=shift) or die "configs: chdir($_): $!\n" if /^-C$/ and @ARGV;
 }
+my $git = $opt =~ /loc/ && $0 =~ m{^(.+)/hooks/\w+$} && -x "$1/git-client" ? "$1/git-client" : "git";
 my $conf = "";
 local $/ = "\0"; # --null means each line is: $NAME\n$VAL\0
-foreach (`git config$opt --list --null`) {
+foreach (`$git config$opt --list --null`) {
     my ($n, $v) = /([^\n]+)\n([^\0]*)/;
     # Make sure each value remains on a single line for easy parsing
     $v =~ s/\\/\\\\/g; $v =~ s/\n/\\n/g;
