@@ -111,7 +111,7 @@ if ($config) {
         system "$ENV{GIT_HOOKS_PATH}/push-notify", @$branches if @$branches;
     }
 
-    my $ended = $ref->{server_git_completed} = eval { require Time::HiRes; Time::HiRes::time() } || time();
+    my $ended = $ref->{server_git_completed} .= eval { require Time::HiRes; Time::HiRes::time() } || time();
     if (my $started = $ref->{server_git_connected}) {
         $ref->{server_git_duration} = sprintf "%.6f", $ended-$started;
     }
