@@ -157,7 +157,7 @@ sub packv { return join '', map { chr } (shift || git_ver) =~ /(\d+)/g; }
 sub git_min {
     local $_ = shift or die 'git_min($VER)';
     $_ = packv $_ if /^\d/;
-    return $_ ge packv;
+    return $_ le packv;
 }
 
 # Provide special options through "SendEnv XMODIFIERS" to make available in pre-hooks prior to running the real git command on the server
