@@ -359,8 +359,26 @@ while ($sent) { # If any webhooks were sent, then keep trying until it's clean a
                 $json->indent_length(2);
             }
             my $dump = $json->encode($details);
-            $dump =~ s/\s*$/\n/;
             die "JSON encode failed?" if $dump !~ /\S/;
+            eval {
+                require Term::ANSIColor;
+                import Term::ANSIColor "colored";
+                # Colorize tokens to match jq default palette
+                $dump =~ s{
+                    (" (?:\\.|[^"\\])* ") \s* :   | # Object keys (bold blue)
+                    (" (?:\\.|[^"\\])* ")         | # String values (green)
+                    \b(true|false)\b              | # Booleans (default/bold)
+                    \b(null)\b                    | # Null (bold black/dark gray)
+                    (-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?) # Numbers (default)
+                }{
+                    defined $1 ? colored($1, "bold blue") . ":" :
+                    defined $2 ? colored($2, "green") :
+                    defined $3 ? colored($3, "bold") :
+                    defined $4 ? colored($4, "bold black") :
+                                 $5;
+                }gex;
+            };
+            $dump =~ s/\s*$/\n/;
             warn $dump;
         } or
         !warn("DEBUG: [JSON] Preferred transport failed: $@\n") or
