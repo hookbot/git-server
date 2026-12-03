@@ -345,15 +345,31 @@ while ($sent) { # If any webhooks were sent, then keep trying until it's clean a
             unlink $p;
         }
         warn localtime().": [$who] git-server: DEBUG: webhook details:\n";
-        require Data::Dumper;
-        $Data::Dumper::Sortkeys=1;
-        warn Data::Dumper::Dumper({
+        my $details = {
             WEBHOOK_ERROR_CODE => $curl_exit_status,
             WEBHOOK_CFG => $event,
             WEBHOOK_OUT => $webhook_output,
             WEBHOOK_ERR => $webhook_error,
             WEBHOOK_HTTP_STATUS => $status_code,
-        });
+        };
+        eval {
+            my $json = eval { require JSON::PP; JSON::PP->new } || do { require JSON; JSON->new };
+            if ($json->canonical->pretty->space_before(0)) { # Match jq formatting
+                local $SIG{__WARN__} = sub {}; # Shush this: indent_length is not supported in JSON::XS.
+                $json->indent_length(2);
+            }
+            my $dump = $json->encode($details);
+            $dump =~ s/\s*$/\n/;
+            die "JSON encode failed?" if $dump !~ /\S/;
+            warn $dump;
+        } or
+        !warn("DEBUG: [JSON] Preferred transport failed: $@\n") or
+        eval {
+            require Data::Dumper;
+            $Data::Dumper::Sortkeys=1;
+            warn Data::Dumper::Dumper($details);
+        } or
+        warn "DEBUG: [Dumper] Backup transport failed: $@\n";
         sleep 1;
     }
     $0 = "$Script - Completed $sent of $total WebHooks".($send_failures ? " and $send_failures failed" : "");
