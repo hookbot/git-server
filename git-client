@@ -261,7 +261,7 @@ sub scan_descent_override {
     $ENV{GIT_CLIENT_OVERRIDE} = "";
     my $descent_config_files = [];
     my $last = ".";
-    $ENV{HOME} ||= (getpwnam $<)[7];
+    $ENV{HOME} ||= (getpwuid $<)[7];
     while (1) {
         my $scan = abs_path( $last eq "." && !-d "$last/.git" ? $last : "$last/.." );
         last if $scan eq $last or $scan eq $ENV{HOME};
