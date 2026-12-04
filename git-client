@@ -87,7 +87,7 @@ use strict;
 use Cwd qw(abs_path);
 use IO::Handle; # For non-blocking
 
-our $VERSION = "0.049";
+our $VERSION = "0.050";
 
 our $full = abs_path $0 or die "$0: Not real?\n";
 
