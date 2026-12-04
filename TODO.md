@@ -5,6 +5,8 @@ Some features we need or want, plus some neat ideas that may not be too feasible
 
  - Add Support for "git pull -O deploymode=1" or "git deploy" to behave like acl.deploy mode even for users with acl.readers or acl.writers permissions. This allows the pull to block until a push notification is received or in case a key with acl.deploy permissions isn't as readily available or for testing purposes.
 
+ - The git-client shim consumes all "-C" arguments instead of stopping as soon as it hits the command string. (i.e., "git commit -C HEAD")
+
  - If proxy fails with the default Forwarding Agent, try each public key individually to see if any of them work any better. (-i PUB -o IdentitiesOnly=yes? Cache winning reader PUBs? Brick over reader PUB with known writer PUBs?).
 
  - Investigate more general cluster support for load balancing or high availability or for a more scalable deployment system. Separate Node SSH PubKey Auth and/or SSH Agent Forwarding can be used for communication among the nodes.
