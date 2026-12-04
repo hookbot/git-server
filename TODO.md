@@ -52,8 +52,6 @@ Some features we need or want, plus some neat ideas that may not be too feasible
 
  - On older git prior to 1.7.2, all --descent .gitconfig files are ignored. (Instead of trying to use "-c" and breaking older git, it might be possible to honor --descent files for non-config commands by pointing $GIT_CONFIG to a temporary file, which overrides all configs. It can be in ~/.cache/git-deploy/tmpconfig.$$ or using Temp::File or even using the un~FD_CLOEXEC unlink /dev/fd/3 anonymous handle trick.)
 
- - On older git prior to 1.7.4, having --descent .gitconfig files causes "error: unknown option `local'" crashes from git-client. Consider using the deprecated GIT_CONFIG_NOGLOBAL setting.
-
  - Investigate converting get_fork_hash common fork sniffer scan to use "git merge-base --fork-point <ref> <commit>" instead of grinding through the logs.
 
  - Allow git-deploy to still work even if chdir into a subfolder of the toplevel working tree. Right now it thinks "." is always the toplevel so everything from there down will get destroyed.
