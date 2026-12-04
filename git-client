@@ -370,9 +370,9 @@ sub handle_config {
         map { ($_ eq "config" and ++$help) ? ($_,"--system","--global") : ($_) } @_ if 1 < !!$file + !!$descent + !!$global + !!$system + !!$local;
         # If it's not an implemented action or unrecognized args, then just let the regular git handle it:
         return @ARGV = @_ if !$help && !$list && !$get;
-        if ($local and !$origin and !$scope) {
+        if ($local and !$origin and !$scope and !git_min(1.7.4)) { # Don't spew: error: unknown option `local'
             my $gd = git_dir or die "fatal: --local can only be used inside a git repository\n";
-            # Swap "--local" for "--file <$GIT_DIR/config>"
+            # Swap "--local" for "--file <$GIT_DIR/config>" to act like the "--local" option in case of git < 1.7.4
             @_ = map { $_ =~ /^--lo/ ? ("--file" => "$gd/config") : ($_) } @_;
         }
         my $exit_status;
