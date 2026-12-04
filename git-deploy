@@ -266,7 +266,7 @@ my $deploying_version = undef;
 my $quick_pull = 0;
 my $maxdelayrecommended = 0;
 
-$ENV{HOME} ||= [getpwnuid $<]->[7];
+$ENV{HOME} ||= [getpwuid $<]->[7];
 if (my $sep = eval { require Config; $Config::Config{path_sep} }) {
     my @paths = split $sep, ($ENV{PATH}||="/usr/bin");
     my @gits = grep { -x "$_/git" } @paths;
