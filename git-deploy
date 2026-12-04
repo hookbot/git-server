@@ -181,8 +181,7 @@ is all handled on the git server side.)
 If no <branch> is provided, then git-deploy will be notified
 regardless of which branch it is waiting on.
 
-  Example:
-  git deploy https://github.com/user/projectx.git beta
+  Example: git deploy --notify https://github.com/user/repox.git beta
 
 If no <repo> is provided, then all git-deploy waiters will be
 notified to "git pull" immediately.
