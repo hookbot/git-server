@@ -583,8 +583,5 @@ if ($info->{SUCCESS}) {
     }
 }
 
-# Include Deprecated OLD info for backwards compatibility:
-$info->{git_client_connected} = $info->{server_git_connected};
-
 print serialize($info);
 exit;
