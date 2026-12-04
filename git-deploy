@@ -165,7 +165,7 @@ To view fingerprints, run "ssh-add -l" or "ssh-add -l -E md5".
 
 If no --identity option is used, then the default behavior is
 to only use those public keys available in the agent and
-and any efault ~/.ssh/id_* files that ssh normally tries.
+and any default ~/.ssh/id_* files that ssh normally tries.
 
 =head2 --notify [ <repo> [ <branch> ... ] ]
 
@@ -437,10 +437,9 @@ sub push_notify {
     my $pushed_repo = shift || "";
     my $pushed_refs = [@_];
     $0 = "$Script - $cwd: Processing Push Notification ...";
-    background();
+    background(); # Detach to avoid the Apache Touch of Death
     $pushed_repo =~ s{.*/}{};
     $pushed_repo =~ s{\.git$}{};
-    $pushed_repo or return 0;
     my $deployer_folder = {};
     my $sleeper_child = {};
     my $running = getps; # USER PID PPID TTY TIME COMMAND
@@ -452,8 +451,8 @@ sub push_notify {
         if ($pushed_repo) {
             chdir $deployer_folder->{$deployer_pid} or next;
             if (run_output_ignore_err(qw[git config --list]) =~ /^remote.*url=.*\Q$pushed_repo\E(|\.git)$/m) { # Smells like the right repo so verify the branch.
-                $need_to_notify = !@$pushed_refs; # If no refs found, just wake up the deployer to be safe.
-                if (@$pushed_refs and eval { checkout_branch() } =~ m{([^/]+)$} and my $this_branch = $1) {
+                $need_to_notify = !join "", @$pushed_refs; # If no refs found, just wake up this deployer to be safe.
+                if (!$need_to_notify and @$pushed_refs and eval { checkout_branch() } =~ m{([^/]+)$} and my $this_branch = $1) {
                     # If a specific branch has been pushed, then only wake up the deployer if it matches
                     $need_to_notify = 1 if grep { /\Q$this_branch\E$/ } @$pushed_refs;
                 }
