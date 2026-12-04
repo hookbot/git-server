@@ -46,6 +46,8 @@ Some features we need or want, plus some neat ideas that may not be too feasible
 
  - Trying to do "git config --descent { --unset <name> | --add <name> <value> }" doesn't work as expected.
 
+ - A --descent override configuration value containing a newline isn't handled very gracefully, or where a corresponding --local key entry exist with a newline in its value.
+
  - The output for "git config --list --show-scope --show-origin" prints "descent" entries at the end after "local", which is confusing for precedence.
  * But when a --local setting actually masks a --descent setting, then operations honoring multiple entries (like --get-all) will show duplicates, and "--show-scope" sometimes won't label "descent" and "local" accurately.
  * Luckily, the effective final settings are still correct, and --local still overrides any --descent setting with the same name, but the "git config" output can just cause confusion.
