@@ -50,7 +50,7 @@ Some features we need or want, plus some neat ideas that may not be too feasible
  * But when a --local setting actually masks a --descent setting, then operations honoring multiple entries (like --get-all) will show duplicates, and "--show-scope" sometimes won't label "descent" and "local" accurately.
  * Luckily, the effective final settings are still correct, and --local still overrides any --descent setting with the same name, but the "git config" output can just cause confusion.
 
- - On older git prior to 1.7.2, having --descent .gitconfig files causes "Unknown option: -c" crashes from git-client. Consider converting "git -c ..." to GIT_CONFIG_PARAMETERS. It might be ignored on older git versions, but at least it won't crash.
+ - On older git prior to 1.7.2, all --descent .gitconfig files are ignored. (Instead of trying to use "-c" and breaking older git, it might be possible to honor --descent files for non-config commands by pointing $GIT_CONFIG to a temporary file, which overrides all configs. It can be in ~/.cache/git-deploy/tmpconfig.$$ or using Temp::File or even using the un~FD_CLOEXEC unlink /dev/fd/3 anonymous handle trick.)
 
  - On older git prior to 1.7.4, having --descent .gitconfig files causes "error: unknown option `local'" crashes from git-client. Consider using the deprecated GIT_CONFIG_NOGLOBAL setting.
 
