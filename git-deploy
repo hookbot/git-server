@@ -656,7 +656,13 @@ if (@$identities) {
     $identities = $verified_identities;
 }
 
-$ENV{GIT_DIR} ||= abs_path(`git rev-parse --git-dir 2>/dev/null` =~ /^(.+)/ && $1 || ".git");
+if (!$ENV{GIT_DIR}) {
+    my ($is_bare, $gd, $wt) = split /\n/, `git rev-parse --is-bare-repository --git-dir --show-toplevel 2>/dev/null`;
+    $is_bare or die localtime().": [$$] $Script: fatal: Not a git repository: $cwd\n";
+    $is_bare =~ /false/ or die localtime().": [$$] $Script: fatal: Must be run in a work tree: $cwd [core.bare=$is_bare]\n";
+    $ENV{GIT_DIR} = abs_path $gd or die localtime().": [$$] $Script: fatal: Invalid GIT_DIR in $cwd: $gd\n";
+    $ENV{GIT_WORK_TREE} = abs_path($wt || "$ENV{GIT_DIR}/..") or die localtime().": [$$] $Script: fatal: Invalid GIT_WORK_TREE in $cwd: $wt\n";
+}
 
 umask oct $1 if $umask and $umask =~ /^(\d+)$/;
 
