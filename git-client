@@ -147,7 +147,7 @@ exec $real_git, @ARGV;
 
 sub git_ver_string { return $ENV{GIT_VERSION_STRING} ||= git("--version") || "unknown $real_git version 0.0.0\n"; }
 sub git_ver { return git_ver_string() =~ /version (\d+(?:\.\d+)+)/ ? $1 : "0.0.0" }
-sub packv { return join '', map { chr } (shift || git_ver) =~ /(\d+)/g; }
+sub packv { local $_=shift||git_ver; $_=join '',map chr,/(\d+)/g if /^\d/; s/\0+$//; $_ }
 
 # git_min($MINIMUM_VERSION)
 # Returns true only if current version is at least the version specified, i.e.,
@@ -156,8 +156,7 @@ sub packv { return join '', map { chr } (shift || git_ver) =~ /(\d+)/g; }
 #   $supports_GIT_CONFIG_NOGLOBAL = git_min(1.6.1.3) && !git_min(v1.7.4);
 sub git_min {
     local $_ = shift or die 'git_min($VER)';
-    $_ = packv $_ if /^\d/;
-    return $_ le packv;
+    return packv ge packv $_;
 }
 
 # Provide special options through "SendEnv XMODIFIERS" to make available in pre-hooks prior to running the real git command on the server
