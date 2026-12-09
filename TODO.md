@@ -66,7 +66,7 @@ Some features we need or want, plus some neat ideas that may not be too feasible
 
  - Make git-deploy also provide HEAD commit and branch tip commit to the server instead of only the current branch. Then the server can know to skip the push-notification delay if its latest known commit doesn't match.
 
- - Make git-deploy remove temp files eariler so they won't exist during long waits for a push notification. (un~FD_CLOEXEC unlink /dev/fd/3 anonymous handle?)
+ - Make git-deploy remove temp files eariler so they won't exist during long waits for a push notification. (un~FD_CLOEXEC unlink /dev/fd/3 anonymous handle?) (Or use MD5 idempotent cache files for -i pubkeyfile)
 
  - Make git-deploy handle deploying "locally modified" files by retaining the changes if not conflicting with upstream changes. (git diff HEAD? rebase --autostash?)
 
