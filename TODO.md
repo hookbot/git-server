@@ -62,6 +62,10 @@ Some features we need or want, plus some neat ideas that may not be too feasible
 
  - Add git-deploy --insecure option to avoid choking with "The authenticity of host can't be established" when running "git fetch" the first time. Use StrictHostKeyChecking=no method instead of sloppy keyscan method. Deprecate --fix-nasty option in favor of new --insecure functionality to encompass both cases.
 
+ - Make git-deploy always use $quick_pull if HEAD doesn't match known current branch tip. (git rev-parse HEAD $origin/$branch)
+
+ - Make git-deploy also provide HEAD commit and branch tip commit to the server instead of only the current branch. Then the server can know to skip the push-notification delay if its latest known commit doesn't match.
+
  - Make git-deploy remove temp files eariler so they won't exist during long waits for a push notification. (un~FD_CLOEXEC unlink /dev/fd/3 anonymous handle?)
 
  - Make git-deploy handle deploying "locally modified" files by retaining the changes if not conflicting with upstream changes. (git diff HEAD? rebase --autostash?)
