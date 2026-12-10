@@ -769,11 +769,13 @@ while (1) {
             warn localtime().": [$$] $Script: Proceeding with rebase since all files already matched upstream ...\n";
             $0 = "$Script - $cwd: Clearing local modifications: $clean->[0]";
             my $clear = "";
-            $clear .= run_output_include_err "git", "restore",  @$clean;
-            warn $clear;
+            $clear = run_output_include_err "git", "checkout", "HEAD", "--", @$clean;
+            warn $clear if $clear;
             $update .= $clear;
-            $quick_pull++; # Quickly deploy upstream once "git restore" removes local changes.
-            $0 = "$Script - $cwd: Checking to ensure monkey update was clean";
+            $clear = run_output_include_err "git", "diff", "HEAD", "--", @$clean;
+            $clear ? warn $clear : $quick_pull++; # Quickly deploy upstream if restore worked.
+            $update .= $clear;
+            $0 = "$Script - $cwd: Checking to ensure monkey update is clean";
             next;
         }
         $0 = "$Script - $cwd: Waiting because of local modifications$monkey";
