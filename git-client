@@ -102,9 +102,12 @@ our $HANDLE_STDERR = sub { open STDERR, ">", "/dev/null" };
     and exec sh => -c => $ENV{GIT_SSH_COMMAND}.' "$@"' => ssh => @ARGV or die "exec: $!\n"
     if $0 eq ($ENV{GIT_SSH}||"") and $ENV{GIT_SSH_COMMAND}||="ssh";
 
+# Extract Unconsumed Global Options before <command>
+our @global_ARGV = handle_global_args();
+
 # Special Version Handling so -v works prior to 2.37.0+ (June 27, 2022) and to show git-client $VERSION
-if ("@ARGV" =~ /^(-v|(?:--|)version)$/ and $real_git =~ m{^(.*/)}) {
-    my $nextpath = $1;
+sub show_version {
+    my $nextpath = $real_git =~ m{^(.*/)} && $1 or die "$real_git: bad git path\n";;
     print "[git-client v$VERSION] ";
     my @tried = tried();
     my @prev = split /\n/, $ENV{GIT_CLIENT_VERSION_RECURSE} || "";
@@ -124,12 +127,36 @@ if ("@ARGV" =~ /^(-v|(?:--|)version)$/ and $real_git =~ m{^(.*/)}) {
     exit;
 }
 
-# Handle [ -C <dir> ] first
-if (eval { require Getopt::Long; 1; } and
-    Getopt::Long::Configure(qw[pass_through no_ignore_case bundling]) and
-    Getopt::Long::GetOptions( "chdir|C=s" => (my $chdir=[]) ),
-    ) {
+# handle_global_args()
+# Return unused @ARGV before <command>
+sub handle_global_args {
+    # Some options require the next argument:
+    my $takes_next = {map({$_, 1;} qw[-c --git-dir --work-tree --namespace --config-env --super-prefix])};
+    my $version = undef;
+    my $chdir = [];
+    my @unused_args = ();
+    my $cmd = "";
+    eval {
+        require Getopt::Long;
+        Getopt::Long::Configure(qw[pass_through bundling no_ignore_case]);
+        # GetOptions catches die and runs warn instead, so convert warn back to a real die to cheat, and actually kick out to preserve @ARGV
+        local $SIG{__WARN__} = sub { $cmd ? die "SUPER DIE WARN: $_[0]" : print STDERR @_ };
+        Getopt::Long::GetOptions(
+            "version|v" => \$version,
+            "chdir|C=s" => $chdir,
+            "<>" => sub {
+                die "Found command: ".($cmd = $1) if $_[0] =~ /^([a-z][-a-z]+)$/;
+                $_[0]=~/^(-.+)$/ or warn "WARNING: Unexpected non-option arg? ".(@unused_args && $unused_args[-1]=~/^-.+/?$unused_args[-1]:"")." $_[0]";
+                push @unused_args, $_[0], ($takes_next->{$1} ? (shift @ARGV) : ());
+            },
+        );
+    };
+    # Handle [ -C <dir> ] args
     foreach (@$chdir) { chdir $_ or die "fatal: cannot change to '$_': $!\n"; }
+    # Handle { -v | --version | version }
+    show_version() if $version or $cmd eq "version";
+    unshift @ARGV, $cmd if $cmd;
+    return @unused_args;
 }
 
 # Grab special options for XMODIFIERS transport
@@ -143,7 +170,7 @@ scan_descent_override();
 # So we must handle all "git config" overrides within this "git" wrapper.
 handle_config(@ARGV);
 
-exec $real_git, @ARGV;
+exec $real_git, @global_ARGV, @ARGV;
 
 sub git_ver_string { return $ENV{GIT_VERSION_STRING} ||= git("--version") || "unknown $real_git version 0.0.0\n"; }
 sub git_ver { return git_ver_string() =~ /version (\d+(?:\.\d+)+)/ ? $1 : "0.0.0" }
@@ -161,8 +188,8 @@ sub git_min {
 
 # Provide special options through "SendEnv XMODIFIERS" to make available in pre-hooks prior to running the real git command on the server
 sub pass_options {
-    my ($op) = grep { /^(clone|fetch|pull|ls-remote|push)$/ } @ARGV;
-    return if !$op;
+    my ($op) = @ARGV;
+    return if !$op || $op !~ /^(clone|fetch|pull|ls-remote|push)$/;
     # Need to search for special "-o" options for XMODIFIERS transport
     my $xmod = $ENV{XMODIFIERS} || "";
     my @options = ();
@@ -254,7 +281,7 @@ sub git {
     exec $real_git, @_ or exit 1;
 }
 
-# Jam equivalent "-c" config settings into @ARGV for any descent .gitconfig files and set GIT_CLIENT_OVERRIDE* env.
+# Jam equivalent "-c" config settings into @global_ARGV for any descent .gitconfig files and set GIT_CLIENT_OVERRIDE* env.
 sub scan_descent_override {
     return if exists $ENV{GIT_CLIENT_OVERRIDE};
     $ENV{GIT_CLIENT_OVERRIDE} = "";
@@ -301,7 +328,7 @@ sub scan_descent_override {
             }
         }
         while (my $setting = pop @$cmd_settings) {
-            unshift @ARGV, -c => $setting;
+            unshift @global_ARGV, -c => $setting;
         }
     }
     else {
@@ -311,21 +338,18 @@ sub scan_descent_override {
 
 # Special "config" handler to honor new --descent option
 sub handle_config {
-    my @args = @_;
-    local @ARGV = @args;
-    # Don't try to handle the "--help"-first case.
-    return if join(" ", @ARGV) =~ /config --help\b/;
-    if (grep {$_ eq "config"} @ARGV and
-        # Smells like special "git config" command
-        eval { require Getopt::Long; 1; } and
-        Getopt::Long::Configure(qw[pass_through no_ignore_case require_order]) and
-        Getopt::Long::GetOptions( "c=s" => (my $c=[]) ) and # XXX: Is is safe to ignore -c <name>=<value> args?
-        $ARGV[0] eq "config" and
+    # Snapshot original args before messing with @ARGV
+    @_ = (@global_ARGV, @ARGV);
+    local @ARGV = @ARGV;
+    my $cmd = shift @ARGV || ""; # Skip <command> word to make parsing command args easier
+    # Only handle "git config" commands (except the "--help"-first case)
+    return if $cmd ne "config" or "@ARGV" =~ /^--help\b/;
+    if (eval { require Getopt::Long; 1; } and
         do {
             # Handle naked "git config" case to make sure the usage can be updated before sending it
-            push @_,"--usage" and push @ARGV,"--usage" if 1 == @ARGV;
+            push @_,"--usage" and push @ARGV,"--usage" if !@ARGV;
             # Also handle new-fangled git >= 2.46.x "git config <command_without_dashes>" syntax:
-            $ARGV[1]=~/^([a-z][a-z\-]+)$/ && ($ARGV[1]="--$1");
+            $ARGV[0]=~/^([a-z][a-z\-]+)$/ && ($ARGV[0]="--$1");
             1;
         } and
         Getopt::Long::Configure(qw[no_bundling no_require_order]) and
@@ -365,11 +389,11 @@ sub handle_config {
             @_ = map { $_ =~ /^--des/ ? ("--file" => ($descent_config_files->[-1] || "/dev/null")) : ($_) } @_;
         }
         # error: only one action at a time:
-        map { ($_ eq "config" and ++$help) ? ($_,"--list","--edit") : ($_) } @_ if 1 < !!$list + !!$edit + !!$get + !!$action_1_arg + !!$action_2_arg + !!$action_1_2_arg + !!$action_2_3_arg;
+        ++$help and splice @_, 1+@global_ARGV, 0, "--list","--edit" if 1 < !!$list + !!$edit + !!$get + !!$action_1_arg + !!$action_2_arg + !!$action_1_2_arg + !!$action_2_3_arg;
         # error: only one config file at a time:
-        map { ($_ eq "config" and ++$help) ? ($_,"--system","--global") : ($_) } @_ if 1 < !!$file + !!$descent + !!$global + !!$system + !!$local;
+        ++$help and splice @_, 1+@global_ARGV, 0, "--system","--global" if 1 < !!$file + !!$descent + !!$global + !!$system + !!$local;
         # If it's not an implemented action or unrecognized args, then just let the regular git handle it:
-        return @ARGV = @_ if !$help && !$list && !$get;
+        return if !$help && !$list && !$get;
         if ($local and !$origin and !$scope and !git_min(1.7.4)) { # Don't spew: error: unknown option `local'
             my $gd = git_dir or die "fatal: --local can only be used inside a git repository\n";
             # Swap "--local" for "--file <$GIT_DIR/config>" to act like the "--local" option in case of git < 1.7.4
