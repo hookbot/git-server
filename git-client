@@ -105,6 +105,17 @@ our $HANDLE_STDERR = sub { open STDERR, ">", "/dev/null" };
 # Extract Unconsumed Global Options before <command>
 our @global_ARGV = handle_global_args();
 
+# Grab special options for XMODIFIERS transport
+pass_options();
+
+# Scan for .gitconfig files in descent directories
+scan_descent_override();
+
+# We must handle "git config" overrides within this "git" wrapper.
+handle_config();
+
+exec $real_git, @global_ARGV, @ARGV or die "$real_git: exec: $!";
+
 # Special Version Handling so -v works prior to 2.37.0+ (June 27, 2022) and to show git-client $VERSION
 sub show_version {
     my $nextpath = $real_git =~ m{^(.*/)} && $1 or die "$real_git: bad git path\n";;
@@ -158,19 +169,6 @@ sub handle_global_args {
     unshift @ARGV, $cmd if $cmd;
     return @unused_args;
 }
-
-# Grab special options for XMODIFIERS transport
-pass_options();
-
-# Scan for .gitconfig files in descent directories
-scan_descent_override();
-
-# Having a "git-deploy" command in the path works fine to pretend like "git deploy" is a command,
-# but "git-config" will be ignored since /usr/libexec/git-core/git-config will always come first in the PATH.
-# So we must handle all "git config" overrides within this "git" wrapper.
-handle_config(@ARGV);
-
-exec $real_git, @global_ARGV, @ARGV;
 
 sub git_ver_string { return $ENV{GIT_VERSION_STRING} ||= git("--version") || "unknown $real_git version 0.0.0\n"; }
 sub git_ver { return git_ver_string() =~ /version (\d+(?:\.\d+)+)/ ? $1 : "0.0.0" }
@@ -438,9 +436,10 @@ sub handle_config {
             # Special --descent --list means to list ALL descent config file settings (not just the closest one)
             # But skip all other --system and --global and --local and commandline config settings
             my $descent_left = [ @$descent_config_files ];
-            my $d = pop @$descent_left; # Already did the last one
+            my $d = pop @$descent_left; # $out already has the last one, so skip it.
             while (my $config_file = pop @$descent_left) {
                 my @run = map { $_ eq $d ? $config_file : $_ } @_;
+                # Prepend --descent files further away so the closest ones will override.
                 $out = git(@run) . $out;
             }
             $out = $top.$out;
