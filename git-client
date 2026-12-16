@@ -188,8 +188,8 @@ sub GetUnusedOptionsFromArray {
         foreach my $ignore_option (sort keys %$skip) {
             if (defined (my $val = delete $opts->{$ignore_option})) {
                 my $how = $skip->{$ignore_option};
-                my $letter = 1==length $ignore_option;
-                my $dashed = ("-"x!$letter)."-$ignore_option";
+                my $short = 1==length $ignore_option;
+                my $dashed = ("-"x!$short)."-$ignore_option";
                 $val = [ $val ] if !ref $val; # Make non-repeatable options a list of one.
                 $val = [ map { "$_=$val->{$_}" } sort keys %$val ] if "HASH" eq ref $val; # Convert "=s%" into "=s@" form, removing duplicates.
                 die "GetUnusedOptionsFromArray: Unimplemented specification type [$how] for $dashed: ".ref $val if "ARRAY" ne ref $val;
@@ -197,7 +197,7 @@ sub GetUnusedOptionsFromArray {
                     if ($how =~ /\!/) { push @unused_options, ($v?$dashed:"--no-$ignore_option"); } # Negatable flags
                     elsif ($how =~ /\+/) { push @unused_options, ($dashed) x int($v); } # Repeatable boolean flag
                     elsif ($how !~ /[:=]/) { push @unused_options, $dashed if $v; } # Boolean Flag. No Value.
-                    elsif ($letter) { push @unused_options, $dashed, $v; } # Single letter with value. Split apart just to be safe in case "no_bundling".
+                    elsif ($short) { push @unused_options, $dashed, $v; } # Single letter with value. Split apart just to be safe in case "no_bundling".
                     else { push @unused_options, "$dashed=$v"; } # Long option with value is always safe to jam attach together.
                 }
             }
