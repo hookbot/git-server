@@ -251,10 +251,11 @@ sub pass_options {
     my $pull_branch = "";
     push @options, "DEBUG=$ENV{DEBUG}" if defined $ENV{DEBUG} and $xmod !~ /^DEBUG=/m;
     if (eval { require Getopt::Long; 1; } and
-        Getopt::Long::GetOptions( "O=s" => \@options )) { # Strip stealth -O args from ARGV so the real git doesn't choke on it
-        if (my $rest_opt = ($op ne "clone" && "o|")."server-option|push-option=s") { # Ignore -o<origin> for "git clone"
+        Getopt::Long::Configure(qw[bundling no_ignore_case pass_through permute]) and # Scan all the way to the end
+        Getopt::Long::GetOptions( 'O=s@' => \@options )) { # Strip stealth -O args from ARGV to avoid crashing the real git
+        if (my $opt = ($op ne 'clone' && 'o|').'server-option|push-option=s@') { # Ignore -o<origin> for "git clone"
             local @ARGV = @ARGV; # Don't monkey anything. Just peek.
-            Getopt::Long::GetOptions( $rest_opt => \@options, "branch|b=s" => \$pull_branch ); # Handle "git clone -b <ref> <repo>"
+            Getopt::Long::GetOptions( $opt => \@options, 'branch|b=s' => \$pull_branch ); # Handle "git clone -b <ref> <repo>"
         }
     }
     $pull_branch = $1 if $op =~ /^(fetch|pull)$/ and $xmod !~ /^pull_branch=/m and git("branch") =~ m{^\* ([\w/\-.@]+)\s*$}m;
