@@ -138,6 +138,74 @@ sub show_version {
     exit;
 }
 
+# @unused_args = GetUnusedOptionsFromArray(\@ARGV, \@Configure, \%opts, @options);
+# Removes everything from \@ARGV ARRAYREF up until the first non-option argument.
+# Returns a list of all options starting with "-" that were NOT specified in @options.
+# An optional \@Configure may be provided to initialize the Configure settings
+# just for this GetOptions parse run. It will not change any previous preferences.
+# Specified @options without their own ref variable gets returned in \%opts HASHREF.
+# All possible options that take an argument must be specified to prevent its
+# option VALUE from accidentally being treated as the first non-option arg.
+# To force a valued-option to still be returned with the other @unused_args and
+# NOT injected into the \%opt hash with the rest of the desired options,
+# then prepend "~" to the option specification.
+# For example: Use "~path|p=s" instead of "path|p=s" to prevent $opt{path}
+# from being populated, but instead returns it as ("--path=$value").
+# (Even works safely under Getopt::Long 2.35 without GetOptionsFromArray.)
+sub GetUnusedOptionsFromArray {
+    my $argv = shift;
+    my $Configs = "ARRAY" eq ref $_[0] ? shift : [];
+    my $opts = "HASH" eq ref $_[0] ? shift : {};
+    my @specs = @_;
+    my @unused_options = ();
+    die 'GetUnusedOptionsFromArray(\@ARGV, \@Configure, \%opts, @options)' if "ARRAY" ne ref $argv or !@specs;
+    my $result = undef;
+    if (@specs and eval { require Getopt::Long;1 }) {
+        my $skip = {};
+        !ref and s/^~([-\w]+)/$1/ and $skip->{$1} = $_ foreach @specs;
+        local @ARGV = @$argv;
+        my $nonoption = undef;
+        my $previous = Getopt::Long::Configure();
+        Getopt::Long::Configure(@$Configs) if $Configs and @$Configs;
+        Getopt::Long::Configure(qw[pass_through permute]); # pass_through is required to prevent "Unknown option: ..." # permute is required to run the "<>" sub for unknown options and non-options.
+        eval {
+            # GetOptions catches die and runs warn instead, so convert warn back to a real die to cheat, and actually kick out to preserve @ARGV
+            local $SIG{__WARN__} = sub { defined $nonoption ? die "SUPER DIE WARN: $_[0]" : print STDERR @_ };
+            $result = Getopt::Long::GetOptions(
+                $opts,
+                @specs,
+                "<>" => sub {
+                    # XXX: Is a custom RegExp required to know what the first real non-option arg is expected to smell like? Or is "not start with dash" good enough?
+                    die "Found nonoption: ".($nonoption = $_[0]) if $_[0] !~ /^-/ or $_[0] eq "--";
+                    push @unused_options, $_[0];
+                },
+            );
+        };
+        Getopt::Long::Configure($previous); # Restore original preferences
+        unshift @ARGV, $nonoption if defined $nonoption;
+        @$argv = @ARGV;
+        # Clear out any "~option=s" specs:
+        foreach my $ignore_option (sort keys %$skip) {
+            if (defined (my $val = delete $opts->{$ignore_option})) {
+                my $how = $skip->{$ignore_option};
+                my $letter = 1==length $ignore_option;
+                my $dashed = ("-"x!$letter)."-$ignore_option";
+                $val = [ $val ] if !ref $val; # Make non-repeatable options a list of one.
+                $val = [ map { "$_=$val->{$_}" } sort keys %$val ] if "HASH" eq ref $val; # Convert "=s%" into "=s@" form, removing duplicates.
+                die "GetUnusedOptionsFromArray: Unimplemented specification type [$how] for $dashed: ".ref $val if "ARRAY" ne ref $val;
+                foreach my $v (@$val) {
+                    if ($how =~ /\!/) { push @unused_options, ($v?$dashed:"--no-$ignore_option"); } # Negatable flags
+                    elsif ($how =~ /\+/) { push @unused_options, ($dashed) x int($v); } # Repeatable boolean flag
+                    elsif ($how !~ /[:=]/) { push @unused_options, $dashed if $v; } # Boolean Flag. No Value.
+                    elsif ($letter) { push @unused_options, $dashed, $v; } # Single letter with value. Split apart just to be safe in case "no_bundling".
+                    else { push @unused_options, "$dashed=$v"; } # Long option with value is always safe to jam attach together.
+                }
+            }
+        }
+    }
+    return @unused_options;
+}
+
 # handle_global_args()
 # Return unused @ARGV before <command>
 sub handle_global_args {
