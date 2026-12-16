@@ -209,32 +209,21 @@ sub GetUnusedOptionsFromArray {
 # handle_global_args()
 # Return unused @ARGV before <command>
 sub handle_global_args {
-    # Some options require the next argument:
-    my $takes_next = {map({$_, 1;} qw[-c --git-dir --work-tree --namespace --config-env --super-prefix])};
-    my $version = undef;
-    my $chdir = [];
-    my @unused_args = ();
-    my $cmd = "";
-    eval {
-        require Getopt::Long;
-        Getopt::Long::Configure(qw[pass_through bundling no_ignore_case]);
-        # GetOptions catches die and runs warn instead, so convert warn back to a real die to cheat, and actually kick out to preserve @ARGV
-        local $SIG{__WARN__} = sub { $cmd ? die "SUPER DIE WARN: $_[0]" : print STDERR @_ };
-        Getopt::Long::GetOptions(
-            "version|v" => \$version,
-            "chdir|C=s" => $chdir,
-            "<>" => sub {
-                die "Found command: ".($cmd = $1) if $_[0] =~ /^([a-z][-a-z]+)$/;
-                $_[0]=~/^(-.+)$/ or warn "WARNING: Unexpected non-option arg? ".(@unused_args && $unused_args[-1]=~/^-.+/?$unused_args[-1]:"")." $_[0]";
-                push @unused_args, $_[0], ($takes_next->{$1} ? (shift @ARGV) : ());
-            },
-        );
-    };
+    my %global_opts;
+    my @unused_args = GetUnusedOptionsFromArray(
+        \@ARGV,
+        [qw[bundling no_ignore_case]],
+        \%global_opts,
+        'version|v',
+        # All options that require the next argument must be specified:
+        'chdir|C=s@',
+        # Uninteresting valued-options begin with "~" to pass through into @unused_args instead of \%global_opts:
+        qw[~c=s@ ~git-dir=s ~work-tree=s ~namespace=s ~config-env=s@ ~super-prefix=s],
+    );
     # Handle [ -C <dir> ] args
-    foreach (@$chdir) { chdir $_ or die "fatal: cannot change to '$_': $!\n"; }
+    foreach (@{ $global_opts{chdir} || [] }) { chdir $_ or die "fatal: cannot change to '$_': $!\n"; }
     # Handle { -v | --version | version }
-    show_version() if $version or $cmd eq "version";
-    unshift @ARGV, $cmd if $cmd;
+    show_version() if $global_opts{version} or @ARGV && $ARGV[0] eq "version";
     return @unused_args;
 }
 
