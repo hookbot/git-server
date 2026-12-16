@@ -405,7 +405,7 @@ sub handle_config {
             # Handle naked "git config" case to make sure the usage can be updated before sending it
             push @_,"--usage" and push @ARGV,"--usage" if !@ARGV;
             # Also handle new-fangled git >= 2.46.x "git config <command_without_dashes>" syntax:
-            $ARGV[0]=~/^([a-z][a-z\-]+)$/ && ($ARGV[0]="--$1");
+            $ARGV[0]=~/^(list|edit|rename-section|remove-section)$/ && ($ARGV[0]="--$1"); # Hard-Code a few easy cases, but "--set" isn't a real option.
             1;
         } and
         Getopt::Long::Configure(qw[no_bundling no_require_order]) and
