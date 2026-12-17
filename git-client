@@ -453,7 +453,7 @@ sub handle_config {
             # Swap "--local" for "--file <$GIT_DIR/config>" to act like the "--local" option in case of git < 1.7.4
             @_ = map { $_ =~ /^--lo/ ? ("--file" => "$gd/config") : ($_) } @_;
         }
-        @_ = (config => "--usage") if $help && $help =~ /^error/;
+        @_ = (config => "--usage") if $help;
         my $exit_status;
         # Keep STDERR in case the usage spewage needs to be tweaked to mention the --descent option.
         my $err;
