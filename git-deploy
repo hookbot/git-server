@@ -744,6 +744,7 @@ while (1) {
         my $monkey = "";
         my $clean = [];
         my $report = $update;
+        my $most_recent;
         while ($report =~ s/^M\s+(\S.*)//m) {
             my $file = $1;
             if (-f $file) {
@@ -753,6 +754,7 @@ while (1) {
                 if ($diff_tip) {
                     warn $diff_tip;
                     $monkey = ": $file";
+                    $most_recent = $file if !defined $most_recent or -M _ < -M $most_recent;
                 }
                 else {
                     # Monkey file already matches exactly with upstream tip, so safe to clear any changes.
@@ -779,8 +781,13 @@ while (1) {
             next;
         }
         $0 = "$Script - $cwd: Waiting because of local modifications$monkey";
-        print run_output_ignore_err qw(sleep 60);
-        $0 = "$Script - $cwd: Checking if changes still exist$monkey";
+        # If file updated recently, then let them continue monkeying around for a few more minutes before trying to probe again.
+        my $pause_for_monkey = $most_recent && -M $most_recent < 0.02 ? 300 : 20;
+        print run_output_ignore_err (sleep => $pause_for_monkey);
+        $0 = "$Script - $cwd: Checking for local updates$monkey";
+        # If still hasn't been touched for over an hour, then just wait until the next deployment before spanking on git to compare the changes again.
+        $quick_pull = $most_recent && 0.02 > -M $most_recent ? 1 : 0;
+        next;
     }
     elsif ($update =~ /Your branch.*diverged/) {
         # Rebase may not succeed cleanly if there are local divergents.
