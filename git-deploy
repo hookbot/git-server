@@ -833,8 +833,11 @@ while (1) {
         my $monkey = "";
         $monkey = ": $1" if $update =~ /would be overwritten.*\n\t(\S.*?)\s*\n/;
         $0 = "$Script - $cwd: Waiting because someone created file locally$monkey";
-        print run_output_ignore_err qw(sleep 20);
-        $monkey =~ s/^:\s+// and 0 == system "mv","-v","-n",$monkey,"$monkey-PLEASE-REMOVE-MANUALLY-CREATED-FILE-FOR-DEPLOY-$$" and $quick_pull++;
+        print run_output_ignore_err qw(sleep 60);
+        $monkey =~ s/^:\s+// and ++$quick_pull and 0.04 < -M $monkey and # If pre-born file gets too stale, then move it out of the way
+            0 != system "mv","-v","-n",$monkey,"$monkey-PLEASE-REMOVE-MANUALLY-CREATED-FILE-FOR-DEPLOY-$$"
+            and $quick_pull = 0; # If rename fails, then just wait for the next deploy before trying again
+        $monkey = ": $monkey" if $monkey;
         $0 = "$Script - $cwd: Checking if file still exist$monkey";
     }
     elsif ($update =~ m{fatal: Unable to create '(.+?)': File exists.}) {
