@@ -138,12 +138,49 @@ sub show_version {
     exit;
 }
 
-# @unused_args = GetUnusedOptionsFromArray(\@ARGV, \@Configure, \%opts, @options);
+# @args = UnOptions( \%opts, @specs );
+# Inverse of GetOptionsFromArray( \@args, \%opts, @specs );
+# Best effort to restore original @args list based on \%opts as
+# built by GetOptions. The @args will be restored alphabetically,
+# which may not match the original sequence order.
+# And all options will be un"bundled" into their own arg elements.
+# If a key in \%opts does not correspond to anything in @specs,
+# then it will be ignored. If it does match, then the key will be
+# deleted from \%opts and returned with the @args array.
+# To avoid modifying \%opts, a copy should be made first.
+sub UnOptions {
+    "HASH" eq ref (my $opts = shift) or die 'UnOptions( \%opts, @options )';
+    my @specs = @_;
+    my $spec = {};
+    !ref and /^~?([-\w]+)/ and $spec->{$1} = $_ foreach @specs;
+    my @args = ();
+    foreach my $opt (sort keys %$spec) {
+        my $how = $spec->{$opt};
+        if (defined (my $val = delete $opts->{$opt})) {
+            my $how = $spec->{$opt};
+            my $short = 1==length $opt;
+            my $dashed = ("-"x!$short)."-$opt";
+            $val = [ $val ] if !ref $val; # Make non-repeatable options a list of one.
+            $val = [ map { "$_=$val->{$_}" } sort keys %$val ] if "HASH" eq ref $val; # Convert "=s%" into "=s@" form, removing duplicates.
+            die "UnOptions: Unimplemented specification type [$how] for $dashed: ".ref $val if "ARRAY" ne ref $val;
+            foreach my $v (@$val) {
+                if ($how =~ /\!/) { push @args, ($v?$dashed:"--no-$opt"); } # Negatable flags
+                elsif ($how =~ /\+/) { push @args, ($dashed) x int($v); } # Repeatable boolean flag
+                elsif ($how !~ /[:=]/) { push @args, $dashed if $v; } # Boolean Flag. No Value.
+                elsif ($short) { push @args, $dashed, $v; } # Single letter with value. Split apart just to be safe in case "no_bundling".
+                else { push @args, "$dashed=$v"; } # Long option with value is always safe to jam attach together.
+            }
+        }
+    }
+    return  @args;
+}
+
+# @unused_args = GetUnusedOptionsFromArray( \@ARGV, \@Configure, \%opts, @specs );
 # Removes everything from \@ARGV ARRAYREF up until the first non-option argument.
 # Returns a list of all options starting with "-" that were NOT specified in @options.
 # An optional \@Configure may be provided to initialize the Configure settings
 # just for this GetOptions parse run. It will not change any previous preferences.
-# Specified @options without their own ref variable gets returned in \%opts HASHREF.
+# Specified @specs without their own ref variable gets returned in \%opts HASHREF.
 # All possible options that take an argument must be specified to prevent its
 # option VALUE from accidentally being treated as the first non-option arg.
 # To force a valued-option to still be returned with the other @unused_args and
@@ -161,8 +198,8 @@ sub GetUnusedOptionsFromArray {
     die 'GetUnusedOptionsFromArray(\@ARGV, \@Configure, \%opts, @options)' if "ARRAY" ne ref $argv or !@specs;
     my $result = undef;
     if (@specs and eval { require Getopt::Long;1 }) {
-        my $skip = {};
-        !ref and s/^~([-\w]+)/$1/ and $skip->{$1} = $_ foreach @specs;
+        my @skip = ();
+        !ref and s/^~([-\w]+)/$1/ and push @skip, $_ foreach @specs;
         local @ARGV = @$argv;
         my $nonoption = undef;
         my $previous = Getopt::Long::Configure();
@@ -185,23 +222,7 @@ sub GetUnusedOptionsFromArray {
         unshift @ARGV, $nonoption if defined $nonoption;
         @$argv = @ARGV;
         # Clear out any "~option=s" specs:
-        foreach my $ignore_option (sort keys %$skip) {
-            if (defined (my $val = delete $opts->{$ignore_option})) {
-                my $how = $skip->{$ignore_option};
-                my $short = 1==length $ignore_option;
-                my $dashed = ("-"x!$short)."-$ignore_option";
-                $val = [ $val ] if !ref $val; # Make non-repeatable options a list of one.
-                $val = [ map { "$_=$val->{$_}" } sort keys %$val ] if "HASH" eq ref $val; # Convert "=s%" into "=s@" form, removing duplicates.
-                die "GetUnusedOptionsFromArray: Unimplemented specification type [$how] for $dashed: ".ref $val if "ARRAY" ne ref $val;
-                foreach my $v (@$val) {
-                    if ($how =~ /\!/) { push @unused_options, ($v?$dashed:"--no-$ignore_option"); } # Negatable flags
-                    elsif ($how =~ /\+/) { push @unused_options, ($dashed) x int($v); } # Repeatable boolean flag
-                    elsif ($how !~ /[:=]/) { push @unused_options, $dashed if $v; } # Boolean Flag. No Value.
-                    elsif ($short) { push @unused_options, $dashed, $v; } # Single letter with value. Split apart just to be safe in case "no_bundling".
-                    else { push @unused_options, "$dashed=$v"; } # Long option with value is always safe to jam attach together.
-                }
-            }
-        }
+        push @unused_options, UnOptions $opts, @skip;
     }
     return @unused_options;
 }
