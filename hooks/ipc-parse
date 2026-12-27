@@ -415,7 +415,10 @@ if ($info->{SUCCESS}) {
         if ($pushinfo and open my $fh, "<", \$pushinfo) {
             my $ref = {};
             while (<$fh>) {
-                if (/^(\s*)(\w+):\s*(.*)/) {
+                if ($ref->{crash}) {
+                    $ref->{crash} .= "\n$1" if /^(.*)/;
+                }
+                elsif (/^(\s*)(\w+):\s*(.*)/) {
                     if (!length $1) {
                         push @$refs, $ref if keys %$ref;
                         $ref = {};
